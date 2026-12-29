@@ -1,0 +1,22 @@
+# Never upload EA's files or anything made from them (APK, DLC, data folders, towns, screenshots)
+*.apk
+*.xapk
+*.so
+*.so.*
+*.exe
+*.dll
+*.ppm
+*.bmp
+*.png
+*.log
+data/
+dlc/
+logs/
+build/
+release/
+releases/
+launcher.cfg
+third_party/dynarmic/
+third_party/sdl3-linux/
+third_party/sdl3-win/
+__pycache__/
