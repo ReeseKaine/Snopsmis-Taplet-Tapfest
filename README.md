@@ -9,6 +9,11 @@ inside the program. Towns are saved on the player's PC.
 This repository holds no files from EA. Players need their own APK; the launcher can download the
 DLC. Fan project, not made, supported or approved by Electronic Arts or by the makers of The Simpsons.
 
+## Made with A.I.
+
+Much of this project's code was written with the help of A.I. (Claude, by Anthropic),
+directed and play-tested by the author.
+
 Players: download a release and read its README.txt.
 
 ## Building
