@@ -109,6 +109,7 @@ struct App {
     std::string f_count;   // D_DONUTS: how many
     Dlg dlg = D_NONE;
     std::string f_name, f_email, f_path, dlg_text, dlg_path, dlg_error;
+    bool f_skip = false;   // New savegame: skip the tutorial
     int path_kind = 0;               // D_PATH: which pick it replaces (PICK_*)
     void picked(int kind, const std::string &path);
 
@@ -291,7 +292,7 @@ void App::draw_list(float x, float y, float w, float h) {
     float by = y + h - 48, bw = (w - 20 - 6 * 8 - 24) / 7;   // "Import town" gets 24 px more
     const Profile *s = sel();
     bool busy = game != nullptr;
-    if (ui.button("new", x + 10, by, bw, 36, "New")) { dlg = D_NEW; f_name.clear(); f_email.clear(); dlg_error.clear(); ui.focus = "f_name"; }
+    if (ui.button("new", x + 10, by, bw, 36, "New")) { dlg = D_NEW; f_name.clear(); f_email.clear(); f_skip = false; dlg_error.clear(); ui.focus = "f_name"; }
     if (ui.button("ren", x + 10 + (bw + 8), by, bw, 36, "Rename", s && !busy)) { dlg = D_RENAME; f_name = s->name; f_email = s->email; dlg_error.clear(); ui.focus = "f_name"; }
     if (ui.button("copy", x + 10 + 2 * (bw + 8), by, bw, 36, "Copy", s && !busy)) { dlg = D_COPY; f_name = s->name + " (copy)"; dlg_error.clear(); ui.focus = "f_name"; }
     if (ui.button("del", x + 10 + 3 * (bw + 8), by, bw, 36, "Delete", s && !busy)) { dlg = D_DELETE; dlg_error.clear(); }
@@ -459,7 +460,7 @@ void App::draw_dialog() {
     const Profile *s = sel();
     if (dlg == D_NEW || dlg == D_RENAME || dlg == D_COPY) {
         bool with_email = dlg != D_COPY;
-        float h = with_email ? 300 : 220;
+        float h = dlg == D_NEW ? 340 : with_email ? 300 : 220;
         dialog_box(ui, 520, h, dlg == D_NEW ? "New savegame" : dlg == D_RENAME ? "Rename savegame" : "Copy savegame", x, y);
         ui.text(F_SMALL, x + 20, y + 54, dlg == D_COPY ? "Name for the copy (it gets the same town as \"" + (s ? s->name : "") + "\")" : "Player name", pal::dim, 480);
         bool enter = ui.field("f_name", x + 20, y + 74, 480, f_name, "e.g. Homer", true);
@@ -467,14 +468,20 @@ void App::draw_dialog() {
             ui.text(F_SMALL, x + 20, y + 122, "Email (optional, only stored with the profile)", pal::dim);
             enter |= ui.field("f_email", x + 20, y + 142, 480, f_email, "", true, 120);
         }
+        if (dlg == D_NEW) {
+            if (ui.button("f_skip", x + 20, y + 196, 200, 36, f_skip ? "Skip tutorial: YES" : "Skip tutorial: NO", true,
+                          f_skip ? Ui::B_PRIMARY : Ui::B_NORMAL, true)) f_skip = !f_skip;
+            ui.text(F_SMALL, x + 232, y + 198, "Start as if the tutorial was played, with the", pal::dim, 270);
+            ui.text(F_SMALL, x + 232, y + 216, "debris on your land cleaned (cash + XP).", pal::dim, 270);
+        }
         if (ui.key_tab && with_email) ui.focus = ui.focus == "f_name" ? "f_email" : "f_name";
         if (!dlg_error.empty()) ui.text(F_SMALL, x + 20, y + h - 82, dlg_error, pal::red_hi, 480);
         bool ok = ui.button("d_ok", x + 520 - 20 - 120, y + h - 54, 120, 36, dlg == D_NEW ? "Create" : dlg == D_RENAME ? "Save" : "Copy", true, Ui::B_PRIMARY, true) || enter;
         bool cancel = ui.button("d_cancel", x + 520 - 20 - 250, y + h - 54, 120, 36, "Cancel", true, Ui::B_NORMAL, true) || ui.key_esc;
         if (ok) {
             if (dlg == D_NEW) {
-                std::string f = profile_create(P.data, f_name, f_email, err);
-                if (!f.empty()) { selected = f; reload_profiles(); dlg = D_NONE; say("Made \"" + f_name + "\". Press PLAY to start its town."); }
+                std::string f = profile_create(P.data, f_name, f_email, err, f_skip);
+                if (!f.empty()) { selected = f; reload_profiles(); dlg = D_NONE; say("Made \"" + f_name + "\". Press PLAY to start its town." + (f_skip ? " (The game restarts once to skip the tutorial.)" : "")); }
             } else if (dlg == D_RENAME && s) {
                 if (profile_rename(P.data, s->folder, f_name, f_email, err)) { reload_profiles(); dlg = D_NONE; say("Saved."); }
             } else if (dlg == D_COPY && s) {
@@ -599,11 +606,11 @@ void App::frame() {
 
     ui.begin_frame();
     ui.fill(0, 0, W, H, pal::bg);
-    ui.text(F_TITLE, 24, 18, "Snopsmis-Taplet-Tapfest", pal::yellow);
-    ui.text(F_BODY, 24 + ui.text_w(F_TITLE, "Snopsmis-Taplet-Tapfest") + 14, 28, "launcher", pal::dim);
+    ui.text(F_TITLE, 34, 18, "Snopsmis-Taplet-Tapfest", pal::yellow);
+    ui.text(F_BODY, 34 + ui.text_w(F_TITLE, "Snopsmis-Taplet-Tapfest") + 14, 28, "launcher", pal::dim);
     draw_list(20, 70, 590, 650);
     draw_side(630, 70, 350);
-    ui.text(F_SMALL, 24, 732, status, status_col, 950);
+    ui.text(F_SMALL, 34, 732, status, status_col, 930);
     draw_dialog();
     ui.end_frame();
 }

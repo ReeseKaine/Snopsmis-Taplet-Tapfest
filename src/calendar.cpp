@@ -18,6 +18,9 @@ static std::atomic<int64_t> g_offset{0};
 static std::atomic<bool> g_on{false};
 static std::string g_file;
 static std::mutex g_mu;
+static int64_t g_last_jump = 0;   // real time of the last date change (or of the town's start)
+// one real day between two updates (user, 2026-12-29): time to earn money and XP for what came out
+static const int64_t REST_MS = 24LL * 3600000;
 
 static int64_t real_now_ms() {
     using namespace std::chrono;
@@ -96,6 +99,7 @@ void calendar_init(const std::string &files_dir) {
     if (off || town < 0 || real < 0) { glog("[calendar] off (%s)\n", off ? "switched off in pc_calendar.txt" : "unreadable file"); return; }
     g_offset = real - town;
     g_on = true;
+    g_last_jump = real;
     glog("[calendar] on: the town's date is %s\n", calendar_format(real_now_ms() - g_offset).c_str());
 }
 
@@ -110,6 +114,7 @@ bool calendar_advance(int64_t town_ms, const std::string &why) {
     int64_t real = real_now_ms(), now = real - g_offset;
     if (town_ms <= now) return false;
     g_offset = real - town_ms;
+    g_last_jump = real;
     save_locked(town_ms, real);
     glog("[calendar] %s -> %s (%s)\n", calendar_format(now).c_str(), calendar_format(town_ms).c_str(), why.c_str());
     return true;
@@ -117,10 +122,11 @@ bool calendar_advance(int64_t town_ms, const std::string &why) {
 
 // ---- moving on when the story that is out is finished ----
 // A town save with no story quest in progress starts the clock; if the next saves still show none
-// two minutes later, the date jumps to the next release point. Level first (user, 2026-12-23):
+// two minutes later, the date jumps to the next release point -- but only one real day (REST_MS)
+// after the last jump or the town's start, so the player has time to earn for the new content. Level first (user, 2026-12-23):
 // while a story quest that is out needs a higher level than the player's, the date waits. Never during the tutorial, and at
 // most once per two minutes (the game needs a moment to start what the new date brings).
-static int64_t g_idle_since = 0, g_last_jump = 0;
+static int64_t g_idle_since = 0;
 void calendar_land_saved(const std::vector<uint32_t> &active, bool tutorial_done, int player_level) {
     // TSTO_CALENDAR_TEST (tests only): no tutorial check, 10 seconds instead of two minutes
     static const bool test = getenv("TSTO_CALENDAR_TEST") != nullptr;
@@ -128,11 +134,13 @@ void calendar_land_saved(const std::vector<uint32_t> &active, bool tutorial_done
     if (!g_on || !(tutorial_done || test) || !calendar_timeline_ready()) return;
     int story = 0;
     for (auto id : active) story += calendar_is_story(id);
-    if (test && strcmp(getenv("TSTO_CALENDAR_TEST"), "jump") == 0) story = 0;   // test: always move on
+    // test: always move on ("rest": and keep the real one-day rest)
+    const bool test_rest = test && strcmp(getenv("TSTO_CALENDAR_TEST"), "rest") == 0;
+    if (test && (strcmp(getenv("TSTO_CALENDAR_TEST"), "jump") == 0 || test_rest)) story = 0;
     int64_t now = real_now_ms();
     std::lock_guard<std::mutex> l(g_mu);
     static int last_need = 0;
-    int need = player_level > 0 && !(test && strcmp(getenv("TSTO_CALENDAR_TEST"), "jump") == 0) ? calendar_level_needed(now - g_offset, player_level) : 0;
+    int need = player_level > 0 && !(test && (strcmp(getenv("TSTO_CALENDAR_TEST"), "jump") == 0 || test_rest)) ? calendar_level_needed(now - g_offset, player_level) : 0;
     if (need != last_need) {
         if (need) glog("[calendar] waiting for level %d (the town is at level %d): a story that is out needs it\n", need, player_level);
         else if (last_need) glog("[calendar] level %d reached\n", player_level);
@@ -145,11 +153,21 @@ void calendar_land_saved(const std::vector<uint32_t> &active, bool tutorial_done
         return;
     }
     if (!g_idle_since) { g_idle_since = now; glog("[calendar] no story quest in progress (%zu quests running)\n", active.size()); return; }
-    if (now - g_idle_since < wait || now - g_last_jump < wait) return;
+    if (now - g_idle_since < wait) return;
+    const int64_t rest = test && !test_rest ? wait : REST_MS;
+    if (now - g_last_jump < rest) {
+        static int64_t told = 0;
+        if (!told || now - told > 3600000) {
+            told = now;
+            glog("[calendar] story finished; the next update comes in %.1f hours (one real day after the last)\n",
+                 (g_last_jump + rest - now) / 3600000.0);
+        }
+        return;
+    }
     int64_t next = calendar_next_point(now - g_offset);
     if (next < 0) return;
     g_mu.unlock();
     bool ok = calendar_advance(next, "the story that was out is finished");
     g_mu.lock();
-    if (ok) { g_last_jump = now; g_idle_since = 0; }
+    if (ok) g_idle_since = 0;
 }

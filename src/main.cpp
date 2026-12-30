@@ -12,6 +12,7 @@
 #include "pc_options.h"
 #include "video.h"
 #include "calendar.h"
+#include "tutorial_skip.h"
 
 #include <SDL3/SDL.h>
 #ifdef _WIN32
@@ -512,7 +513,7 @@ int main(int argc, char **argv) {
     { std::error_code ec; std::filesystem::create_directories(out, ec); }
     glog_open((out + "/tsto.log").c_str());
     if (!profile.empty() && !setup_profile(data, profile, pname, pemail)) return 1;
-    if (!profile.empty()) calendar_init(g_profile_root + "/files");
+    if (!profile.empty()) { tutorial_skip_startup(g_profile_root + "/files"); calendar_init(g_profile_root + "/files"); }
 
     if (w <= 0 || h <= 0) { if (!gl_desktop_size(w, h)) { w = 1920; h = 1080; } }
     if (w < 640 || h < 360) { w = 640; h = 360; }

@@ -14,7 +14,7 @@ command -v x86_64-w64-mingw32-g++-posix >/dev/null || { echo "MinGW-w64 is missi
 CXX=x86_64-w64-mingw32-g++-posix
 CC=x86_64-w64-mingw32-gcc-posix
 WINDRES=x86_64-w64-mingw32-windres
-VERSION=0.1.0
+VERSION=0.2.0
 DYN=third_party/dynarmic
 GAME=Snopsmis-Taplet-Tapfest      # the game (the loader)
 LAUNCHER=Snopsmis-Launcher        # the launcher (double-click this)

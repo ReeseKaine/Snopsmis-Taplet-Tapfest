@@ -15,7 +15,8 @@ struct Profile {
 
 std::vector<Profile> profiles_list(const std::string &data);       // newest first
 // a new profile; returns its folder ("" + error on failure)
-std::string profile_create(const std::string &data, const std::string &name, const std::string &email, std::string &error);
+// skip_tutorial: the new town starts as after the tutorial (files/pc_skip_tutorial.txt; the game does it)
+std::string profile_create(const std::string &data, const std::string &name, const std::string &email, std::string &error, bool skip_tutorial = false);
 bool profile_rename(const std::string &data, const std::string &folder, const std::string &name, const std::string &email, std::string &error);
 bool profile_delete(const std::string &data, const std::string &folder, std::string &error);
 // a new profile holding a copy of another one's town (the copy gets its own player id)

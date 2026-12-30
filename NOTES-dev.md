@@ -465,3 +465,49 @@ skipped with a log line. Tested with Ubuntu's ffmpeg 6.1.1 (intro 1280x720 29.97
   A copy of that folder built (with dynarmic + SDL3 linked in).
 - Checked: both packages unpacked fresh reach the title screen (Windows exe on Windows, Linux
   binary), launcher --list; Defender scan of the unpacked Windows zip: no threats.
+
+## Name change (2026-12-28, user's choice)
+The release is Snopsmis-Taplet-Tapfest. Programs: Snopsmis-Taplet-Tapfest(.exe) = the game (was
+tsto), Snopsmis-Launcher(.exe) = the launcher (was tsto-launcher). Window titles, the launcher
+heading, the exe version info and the README say Snopsmis-Taplet-Tapfest; texts that say what it
+plays ("your Tapped Out APK") stay. The build scripts delete the old-named outputs in build/.
+Internal names unchanged: ~/tsto-build, tsto-debug.exe (crash reports), logs/tsto.log, /tsto/ paths.
+package_release.sh writes Snopsmis-Taplet-Tapfest-v<ver>-*.zip/.tar.gz to
+G:\GAMERELEASES\TAPPED-OUT\SNOPSMIS-TAPLET-TAPFEST\releases; make_github_folders.sh fills that
+folder itself (keeps .git and releases/).
+
+## One real day between updates, unmatched event files (2026-12-29, user's request)
+- User's TESTTOWN (2012-03, level 6) had Super Bowl 2014, Married to the Blob, DoFF and Season
+  Premiere 2013 stories running right after the tutorial: their files (superbowl_quests.xml,
+  doff_..., marriedtotheblob_..., seasonpremiere2013_..., also quests_thoh, quests_valentines,
+  moesnewsuit, seasonfinale24, promoqueenhelvetica) are in the first script version and match no
+  update folder name, so they were "there from the start". calendar_data.cpp FILE_DATES gives
+  them dates (exact file stem only; release_dates.txt can override). Timeline v14; +135 gated.
+  promomansionofsolidgold needs the building first, so it is left alone.
+- calendar.cpp REST_MS: a jump needs 24 real hours since the last jump (or the town's start;
+  real_ms in pc_calendar.txt). Log: "story finished; the next update comes in N hours".
+  Test switch TSTO_CALENDAR_TEST=rest: ignores story quests and level, keeps the real day.
+
+## Skip the tutorial (started 2026-12-29, user's request)
+Goal: launcher option "skip the tutorial" = the town exactly as after the tutorial, plus the
+rewards of cleaning all debris on the land that is open (CleanupSpringfield: 35 cash, 1 XP,
+2% donut each; ~500 debris in a new town, only those on owned land count; debris on land
+not yet bought stays). Step 1 DONE: server.cpp records every save during the tutorial
+(pc_save/tutorial/step-NNN.pb) and the first after it (done.pb + done-currency.pb); towns
+already past the tutorial record nothing. Next: the user plays the tutorial once; from
+done.pb a recipe (buildings/positions, quest states, characters, level) goes into the port's
+code, so nothing of EA's is shipped; the launcher writes it into a new town.
+- 2026-12-29 DONE (Linux-tested): recipe from the user's recorded TUTORIAL town (data/profiles/
+  TUTORIAL, kept in the play folder) -> tools/make_tutorial_recipe.py TUTDIR SCHEMA OUT ->
+  src/tutorial_recipe.inc (local only: make_github_folders.sh removes it; without it there
+  is no skip). SCHEMA = LandData.proto as text (scratchpad landdata_schema.txt, made from
+  the descriptor in libscorpio at "\n\x0eLandData.proto"). New towns are the same but object
+  ids are shifted (counter start differs: +1002/+1003 seen); tutorial_skip.cpp matches by
+  the lowest building id (k) and gives tutorial-made objects ids above the counter (k2).
+  Bonus: debris on open land after the tutorial = 2 pieces (+70 cash, +2 XP); land blocks:
+  16 tiles, 64x64, block (row,col) = ((y+110)/16, (x+48)/16) fitted on three towns.
+  Flow: launcher writes files/pc_skip_tutorial.txt; first full save -> server rewrites
+  land.pb + currency (95 donuts), ignores later saves, pc_request_restart (exit 3); next
+  start tutorial_skip_startup deletes the game's own copy files/save/<id>{,B,Extra,ExtraB}
+  (else the game loads its copy and saves it over ours). Verified: reloaded town level 5,
+  Ned unlocks, Kwik-E-Mart/houses in place. Not yet run on Windows or via the launcher.

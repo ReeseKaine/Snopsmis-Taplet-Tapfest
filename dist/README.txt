@@ -1,4 +1,4 @@
-SNOPSMIS-TAPLET-TAPFEST (unofficial)   version 0.1.0
+SNOPSMIS-TAPLET-TAPFEST (unofficial)   version 0.2.0
 ====================================
 A PC port of The Simpsons: Tapped Out.
 
@@ -9,6 +9,19 @@ PC. Your towns are saved on your own computer.
 This package contains no game files from EA. You need your own APK (see step 1). This is a
 fan project and is not made, supported or approved by Electronic Arts or by the makers of
 The Simpsons.
+
+Made with A.I.: much of this program's code was written with the help of A.I.
+(Claude, by Anthropic), directed and play-tested by the author.
+
+
+NEW IN 0.2.0
+------------
+- Skip the tutorial: a new savegame can start right after the tutorial (see SKIP THE
+  TUTORIAL below).
+- A day to breathe: the town's date moves on at most once per real day, so new story no
+  longer piles up right after the tutorial (see UPDATES IN ORDER below).
+- Old events from before 2015 that showed up far too early in new towns now wait for their
+  own date.
 
 
 WHAT YOU NEED
@@ -105,6 +118,17 @@ The buttons under the savegame list:
 Savegames are in data/profiles. To back up all your towns, copy that folder.
 
 
+SKIP THE TUTORIAL
+
+When you make a new savegame in the launcher, press "Skip tutorial" so it says YES. The
+town then starts as it is right after the tutorial (level 5: the Simpsons' house, the
+Kwik-E-Mart, the Brown House, the Flanders' house, Apu, Ned, the first land expansion),
+with all the debris on your land already cleaned up and its cash and XP added.
+
+How it looks: the game starts the tutorial, closes by itself after a few seconds, and the
+launcher starts it again with the finished town. That happens once. (It only works for a
+brand-new town; a town that has started the tutorial plays it as usual.)
+
 UPDATES IN ORDER (THE TOWN'S OWN DATE)
 
 On the live servers, new story arrived a few weeks at a time, over twelve years. Played
@@ -116,6 +140,9 @@ today, all of it would start at once. So every town you start now has its own da
     always did.
   - When you have finished all story quests that are out (none left in your task list for
     two minutes), the date jumps to the next update or event, and its story begins.
+  - A day to breathe: the date jumps at most once per real day (24 hours after the last
+    jump, or after the town was started). So after the tutorial, and after each story,
+    you have a day to earn money and XP for what just came out before anything new arrives.
   - Limited-time events run in their own dates, like they did live. If you finish an event's
     story early, the date moves on to what came next.
   - While an event's acts are still coming, the other new content (level updates, characters,

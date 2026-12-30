@@ -142,7 +142,7 @@ static std::string folder_for(const std::string &data, const std::string &name) 
     return f;
 }
 
-std::string profile_create(const std::string &data, const std::string &name_in, const std::string &email_in, std::string &error) {
+std::string profile_create(const std::string &data, const std::string &name_in, const std::string &email_in, std::string &error, bool skip_tutorial) {
     std::string name = one_line(name_in), email = one_line(email_in);
     if (name.empty()) { error = "Please enter a player name."; return ""; }
     std::string folder = folder_for(data, name), dir = profile_dir(data, folder);
@@ -153,6 +153,7 @@ std::string profile_create(const std::string &data, const std::string &name_in, 
         fs_remove_all(dir);
         return "";
     }
+    if (skip_tutorial) fs_write(fs_join(dir, "files/pc_skip_tutorial.txt"), "the game starts this town as after the tutorial (then this file goes)\n");
     return folder;
 }
 

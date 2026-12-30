@@ -33,7 +33,7 @@
 
 namespace fs = std::filesystem;
 
-static const int TIMELINE_VERSION = 13;   // 4: wiki release dates before 4.13; 5/6: and per update for 4.14 - 4.29; 7: events hold back other updates; 8: retired event dates restored; 10: level rule, one update at a time
+static const int TIMELINE_VERSION = 14;   // 4: wiki release dates before 4.13; 5/6: and per update for 4.14 - 4.29; 7: events hold back other updates; 8: retired event dates restored; 10: level rule, one update at a time
 // the patch mark follows the timeline version: a new timeline redoes the patch
 
 struct Timeline {
@@ -201,6 +201,20 @@ static const char *LEVEL_DATES[] = {
     "2015-08-06", "2015-09-03", "2015-09-17", "2015-11-10", "2016-05-18",                               // 56 - 60
 };
 static const int LEVEL_MAX = 60;   // the last "Level" update; higher needs (milestone quests up to 939) are not counted
+// files of the first version whose name matches no update folder (found 2026-12-29: their
+// stories came out in a 2012 town). {file name start, date}; simpsonswiki.com dates, except
+// MoesNewSuit (needs Respectable Moe: "Whiskey Business" update). release_dates.txt can change them.
+static const char *FILE_DATES[][2] = {
+    {"thoh", "2012-10-03"},               // quests_thoh.xml: Treehouse of Horror XXIII
+    {"valentines", "2013-01-30"},         // quests_valentines.xml: Valentine's Day 2013
+    {"moesnewsuit", "2013-05-02"},        // Whiskey Business
+    {"seasonfinale24", "2013-05-16"},     // Season 24 finale (YardSale)
+    {"seasonpremiere2013", "2013-09-23"}, // Homerland
+    {"marriedtotheblob", "2014-01-08"},
+    {"superbowl", "2014-01-29"},
+    {"doff", "2014-04-09"},               // Days of Future Future
+    {"promoqueenhelvetica", "2015-01-15"},
+};
 // file names that differ from their update's folder name: {file name, folder name}
 static const char *LATER_ALIASES[][2] = {
     {"July4th2015", "4thofJuly2015"}, {"MuscularMarge", "MuscleMarge"}, {"Halloween2015", "THOH2015"},
@@ -587,6 +601,13 @@ static bool build_timeline(const std::string &dlc_root, const std::string &cache
     f << "fixes " << fixes_stamp() << "\n";   // gates after this date apply
     for (auto &r : rev_date) f << "rev " << r.first << " " << r.second << " " << calendar_format(r.second) << "\n";
     int gated = 0, old_gated = 0, later_dated = 0;
+    std::map<std::string, int64_t> file_dates;
+    for (auto &d : FILE_DATES) file_dates[d[0]] = calendar_parse(std::string(d[1]) + " 08:00");
+    {   // the player's corrections win
+        std::map<std::string, int64_t> fx;
+        read_fixes(fx);
+        for (auto &e : file_dates) { auto k = fx.find(e.first); if (k != fx.end()) e.second = k->second; }
+    }
     struct Gate { int64_t date; const std::string *key; std::string stem; };
     std::vector<Gate> gates;
     for (auto &q : first_rev)
@@ -597,6 +618,10 @@ static bool build_timeline(const std::string &dlc_root, const std::string &cache
             gates.push_back({d, &q.first, file_stem(base_file[q.first])}); gated++;
         }
         else if (const OldUpdate *u = update_for_file(old, base_file[q.first])) { gates.push_back({u->date, &q.first, file_stem(base_file[q.first])}); old_gated++; }
+        else {   // exact file names only ("valentines" must not catch valentines2016_*.xml)
+            auto fd = file_dates.find(file_stem(base_file[q.first]));
+            if (fd != file_dates.end()) { gates.push_back({fd->second, &q.first, fd->first}); points.insert(fd->second); old_gated++; }
+        }
     std::vector<int64_t> orig;
     for (auto &g : gates) orig.push_back(g.date);
     std::vector<Ev> ev = find_events(gates, stem_dates);

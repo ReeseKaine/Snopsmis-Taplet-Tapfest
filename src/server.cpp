@@ -4,6 +4,8 @@
 #include "net.h"
 #include "proto.h"
 #include "calendar.h"
+#include "tutorial_skip.h"
+#include "pc_options.h"
 #include "zlib.h"
 #include "crypto_small.h"
 
@@ -427,6 +429,9 @@ static bool serve_nexus(const HttpReq &req, HttpResp &resp) {
 
 // ---- save game: the town ("land") and donut balance, kept in files/pc_save/ ---------------------
 static std::string save_dir() { return files_path("pc_save"); }
+// "skip the tutorial": once the town is rewritten, the game still holds the tutorial town in memory
+// until it restarts, so its later saves and donut changes are not kept
+static std::atomic<bool> g_skip_applied{false};
 // written to a temporary file first, so a crash during the write never loses the old save
 static void write_file_safe(const std::string &path, const std::string &data) {
     std::filesystem::create_directories(std::filesystem::path(path).parent_path());
@@ -509,6 +514,19 @@ static bool serve_land(const HttpReq &req, HttpResp &resp) {
         }
         // PUT creates the land, POST replaces it with the whole town (gzipped by the game)
         std::string land = gunzip_if_needed(req.body);
+        if (g_skip_applied) land.clear();   // see g_skip_applied
+        std::string files_dir = save_dir().substr(0, save_dir().rfind('/'));   // .../files
+        if (!land.empty() && tutorial_skip_wanted(files_dir) && tutorial_skip_apply(land, files_dir)) {
+            write_file_safe(path, land);
+            long long aw, pu, cr;
+            currency_load("", aw, pu, cr);
+            std::string cid;
+            for (auto &f : pb_parse(land)) if (f.field == 1 && f.wire == 2) cid = f.data;
+            write_file_safe(save_dir() + "/currency.pb", currency_pb(cid, tutorial_skip_donuts(), pu, cr));
+            g_skip_applied = true;
+            pc_request_restart();
+            land.clear();
+        }
         if (!land.empty()) {
             std::string old;
             if (read_file(path, old) && !old.empty()) write_file_safe(save_dir() + "/land.prev.pb", old);   // one backup
@@ -533,6 +551,35 @@ static bool serve_land(const HttpReq &req, HttpResp &resp) {
                         else if (g.field == 3 && g.wire == 0) level = (int)g.v;
             }
             calendar_land_saved(active, tutorial_done, level);
+            // the tutorial's record (for the launcher's "skip the tutorial", 2026-12-29): every
+            // save made during the tutorial, then the first one after it, in pc_save/tutorial/.
+            // Stops once done.pb exists. A town's own files: local, never shared.
+            {
+                std::string td = save_dir() + "/tutorial";
+                std::error_code ec;
+                // a town that was past the tutorial before this existed has no steps: nothing to record
+                if (!std::filesystem::exists(std::filesystem::u8path(td + "/done.pb"), ec) &&
+                    (!tutorial_done || std::filesystem::exists(std::filesystem::u8path(td), ec))) {
+                    static int n = 0;
+                    std::filesystem::create_directories(std::filesystem::u8path(td), ec);
+                    if (!n) {   // carry on numbering after an earlier session
+                        for (auto &e : std::filesystem::directory_iterator(std::filesystem::u8path(td), ec)) {
+                            int k = 0;
+                            if (sscanf(e.path().filename().string().c_str(), "step-%d.pb", &k) == 1 && k > n) n = k;
+                        }
+                    }
+                    if (tutorial_done) {
+                        write_file_safe(td + "/done.pb", land);
+                        std::string cur;
+                        if (read_file(save_dir() + "/currency.pb", cur)) write_file_safe(td + "/done-currency.pb", cur);
+                        glog("[tutorial] finished: town saved in pc_save/tutorial/done.pb (level %d)\n", level);
+                    } else {
+                        char nm[32];
+                        snprintf(nm, sizeof nm, "/step-%03d.pb", ++n);
+                        write_file_safe(td + nm, land);
+                    }
+                }
+            }
         }
         if (req.method == "PUT") proto(land);
         else { resp.status = 200; resp.type = "application/xml"; resp.body = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><WholeLandUpdateResponse/>"; }
@@ -554,7 +601,7 @@ static bool serve_land(const HttpReq &req, HttpResp &resp) {
         long long aw, pu, cr;
         currency_load(id, aw, pu, cr);
         PbWriter out;
-        for (auto &f : pb_parse(gunzip_if_needed(req.body))) {
+        for (auto &f : pb_parse(g_skip_applied ? std::string() : gunzip_if_needed(req.body))) {
             if (f.field != 1) continue;
             long long amount = 0, did = 0;
             for (auto &g : pb_parse(f.data)) {

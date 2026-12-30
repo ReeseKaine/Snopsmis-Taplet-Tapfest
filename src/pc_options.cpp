@@ -1,3 +1,4 @@
+#include <atomic>
 // pc_options.cpp -- the PC options panel (F10 or the button at the top right of the town).
 //
 //   Interface size  100% .. 50%: the game draws a bigger picture (picture = chosen size / UI size)
@@ -27,7 +28,8 @@ static const int N_ZOOM = 5;
 
 static std::string g_file;
 static int g_ui = 0, g_ui_running = 0, g_zoom = 0, g_zoom_running = 0;
-static bool g_open = false, g_restart = false;
+static bool g_open = false;
+static std::atomic<bool> g_restart{false};
 static std::map<std::string, std::string> g_extra;   // other keys, kept as they are
 
 extern float g_zoom_out;   // main.cpp: the zoom-out limit hook (set once, at start)
@@ -64,6 +66,7 @@ void pc_options_load(const std::string &data_dir) {
 float pc_ui_scale() { return UI_SIZES[g_ui_running] / 100.0f; }
 bool pc_restart_wanted() { return g_restart; }
 
+
 int pc_take_restart_fullscreen() {
     auto it = g_extra.find("restart_fullscreen");
     if (it == g_extra.end()) return -1;
@@ -73,6 +76,8 @@ int pc_take_restart_fullscreen() {
     return v;
 }
 void pc_set_restart_fullscreen(bool on) { g_extra["restart_fullscreen"] = on ? "1" : "0"; save(); }
+// from another thread (the in-process server, after "skip the tutorial"): quit, and the launcher starts the game again
+void pc_request_restart() { pc_set_restart_fullscreen(gl_is_fullscreen()); g_restart = true; }
 
 // ---- layout (picture pixels; u = picture pixels per window pixel) ----------------------------------
 struct Box { float x, y, w, h; bool in(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
